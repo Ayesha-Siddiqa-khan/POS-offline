@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="POS.App.Pages.LoginPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Login">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="16">
+            <!-- Purpose: Placeholder login screen for route validation in Step 2. -->
+            <Label
+                FontAttributes="Bold"
+                FontSize="24"
+                SemanticProperties.HeadingLevel="Level1"
+                Text="Offline POS Login" />
+
+            <Label
+                SemanticProperties.Description="Login instructions"
+                Text="Enter placeholder credentials and continue to the POS workspace." />
+
+            <Entry
+                x:Name="UsernameEntry"
+                ClearButtonVisibility="WhileEditing"
+                Placeholder="Username"
+                ReturnType="Next"
+                SemanticProperties.Description="Username input" />
+
+            <Entry
+                x:Name="PinEntry"
+                IsPassword="True"
+                Placeholder="PIN"
+                ReturnType="Done"
+                SemanticProperties.Description="PIN input" />
+
+            <Button
+                x:Name="ContinueButton"
+                Clicked="OnContinueClicked"
+                SemanticProperties.Description="Continue to POS"
+                SemanticProperties.Hint="Navigates to the POS register page"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Continue To POS" />
+
+            <Button
+                Clicked="OnGoToSettingsClicked"
+                SemanticProperties.Description="Open settings"
+                SemanticProperties.Hint="Navigates to app settings placeholder"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Open Settings" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

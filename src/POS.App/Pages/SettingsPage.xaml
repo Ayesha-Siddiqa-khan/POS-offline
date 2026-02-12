@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="POS.App.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Settings">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="16">
+            <!-- Purpose: Placeholder settings screen for route validation. -->
+            <Label
+                FontAttributes="Bold"
+                FontSize="24"
+                SemanticProperties.HeadingLevel="Level1"
+                Text="Settings" />
+
+            <Label
+                SemanticProperties.Description="Settings summary"
+                Text="Tax, currency, and register configuration will be added later." />
+
+            <Button
+                x:Name="BackToPosButton"
+                Clicked="OnBackToPosClicked"
+                SemanticProperties.Description="Return to POS"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Back To POS" />
+
+            <Button
+                Clicked="OnGoToLoginClicked"
+                SemanticProperties.Description="Return to login"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Back To Login" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

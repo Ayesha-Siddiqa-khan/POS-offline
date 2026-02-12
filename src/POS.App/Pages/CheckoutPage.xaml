@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="POS.App.Pages.CheckoutPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Checkout">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="16">
+            <!-- Purpose: Placeholder checkout screen for route validation. -->
+            <Label
+                FontAttributes="Bold"
+                FontSize="24"
+                SemanticProperties.HeadingLevel="Level1"
+                Text="Checkout" />
+
+            <Label
+                SemanticProperties.Description="Checkout summary"
+                Text="Payment methods and receipt generation are scheduled for later steps." />
+
+            <Button
+                x:Name="BackToPosButton"
+                Clicked="OnBackToPosClicked"
+                SemanticProperties.Description="Return to POS"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Back To POS" />
+
+            <Button
+                Clicked="OnGoToSettingsClicked"
+                SemanticProperties.Description="Open settings"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Open Settings" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="POS.App.Pages.PosPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="POS">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="16">
+            <!-- Purpose: Placeholder POS workspace used to verify route transitions. -->
+            <Label
+                FontAttributes="Bold"
+                FontSize="24"
+                SemanticProperties.HeadingLevel="Level1"
+                Text="POS Workspace" />
+
+            <Label
+                SemanticProperties.Description="POS summary"
+                Text="Cart, scanning, and payment actions will be implemented in later steps." />
+
+            <Button
+                x:Name="CheckoutButton"
+                Clicked="OnGoToCheckoutClicked"
+                SemanticProperties.Description="Open checkout"
+                SemanticProperties.Hint="Navigates to checkout page"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Go To Checkout" />
+
+            <Button
+                Clicked="OnGoToInventoryClicked"
+                SemanticProperties.Description="Open inventory"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Go To Inventory" />
+
+            <Button
+                Clicked="OnGoToReportsClicked"
+                SemanticProperties.Description="Open reports"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Go To Reports" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

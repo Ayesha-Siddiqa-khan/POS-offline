@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="POS.App.MainPage"
+             Title="POS Offline">
+    <ScrollView>
+        <VerticalStackLayout Padding="24"
+                             Spacing="16">
+            <!--
+                Purpose: Accessible scaffold page for initial project verification.
+                Scope: Temporary step-1 landing page before Shell routing is introduced.
+            -->
+            <Label Text="POS Offline MVP"
+                   FontAttributes="Bold"
+                   FontSize="24"
+                   SemanticProperties.HeadingLevel="Level1" />
+
+            <Label Text="Solution scaffolding is complete for Step 1."
+                   SemanticProperties.Description="Status message" />
+
+            <Button Text="Run Startup Check"
+                    x:Name="RunStartupCheckButton"
+                    Style="{StaticResource PrimaryActionButtonStyle}"
+                    Clicked="OnRunStartupCheckClicked"
+                    SemanticProperties.Description="Run startup diagnostics"
+                    SemanticProperties.Hint="Validates that the app is responsive" />
+
+            <Label x:Name="StatusLabel"
+                   Text="Ready"
+                   SemanticProperties.Description="Startup check result" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

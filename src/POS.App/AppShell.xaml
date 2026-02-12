@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Shell
+    x:Class="POS.App.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:navigation="clr-namespace:POS.App.Navigation"
+    xmlns:pages="clr-namespace:POS.App.Pages"
+    FlyoutBehavior="Flyout">
+
+    <!--
+        Purpose: Route-driven Shell map for Step 2 placeholder navigation.
+        Scope: Every route is explicitly named to avoid runtime-generated routes.
+    -->
+
+    <ShellContent
+        Title="Login"
+        Route="{x:Static navigation:Routes.Login}"
+        FlyoutItemIsVisible="False"
+        ContentTemplate="{DataTemplate pages:LoginPage}" />
+
+    <ShellContent
+        Title="POS"
+        Route="{x:Static navigation:Routes.Pos}"
+        ContentTemplate="{DataTemplate pages:PosPage}" />
+
+    <ShellContent
+        Title="Checkout"
+        Route="{x:Static navigation:Routes.Checkout}"
+        ContentTemplate="{DataTemplate pages:CheckoutPage}" />
+
+    <ShellContent
+        Title="Inventory"
+        Route="{x:Static navigation:Routes.Inventory}"
+        ContentTemplate="{DataTemplate pages:InventoryPage}" />
+
+    <ShellContent
+        Title="Reports"
+        Route="{x:Static navigation:Routes.Reports}"
+        ContentTemplate="{DataTemplate pages:ReportsPage}" />
+
+    <ShellContent
+        Title="Settings"
+        Route="{x:Static navigation:Routes.Settings}"
+        ContentTemplate="{DataTemplate pages:SettingsPage}" />
+
+</Shell>
