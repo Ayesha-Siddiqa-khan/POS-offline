@@ -132,3 +132,4 @@ F:\Mobile apps projects\POS offline\tests\POS.Tests\obj\Debug\net8.0\POS.Tests.p
 F:\Mobile apps projects\POS offline\tests\POS.Tests\obj\Debug\net8.0\POS.Tests.genruntimeconfig.cache
 F:\Mobile apps projects\POS offline\tests\POS.Tests\obj\Debug\net8.0\ref\POS.Tests.dll
 F:\Mobile apps projects\POS offline\tests\POS.Tests\bin\Debug\net8.0\Microsoft.Extensions.DependencyInjection.Abstractions.dll
+F:\Mobile apps projects\POS offline\tests\POS.Tests\obj\Debug\net8.0\POS.Tests.sourcelink.json

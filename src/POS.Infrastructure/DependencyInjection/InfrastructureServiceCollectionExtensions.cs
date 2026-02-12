@@ -41,6 +41,13 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPasswordHasher, Sha256PasswordHasher>();
         services.AddSingleton<IAuthService, AuthService>();
         services.AddSingleton<ISettingsService, SettingsService>();
+        services.AddSingleton<IProductService, ProductService>();
+        services.AddSingleton<IInventoryService, InventoryService>();
+        services.AddSingleton<ISalesService, SalesService>();
+        services.AddSingleton<IReportService, ReportService>();
+        services.AddSingleton<ICartService, CartService>();
+        services.AddSingleton<IBarcodeScannerService, BarcodeScannerService>();
+        services.AddSingleton<IReceiptPrinter, ReceiptPrinterService>();
 
         return services;
     }

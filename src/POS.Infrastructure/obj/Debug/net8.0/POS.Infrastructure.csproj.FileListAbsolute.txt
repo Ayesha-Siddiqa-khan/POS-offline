@@ -15,3 +15,4 @@ F:\Mobile apps projects\POS offline\src\POS.Infrastructure\obj\Debug\net8.0\POS.
 F:\Mobile apps projects\POS offline\src\POS.Infrastructure\obj\Debug\net8.0\refint\POS.Infrastructure.dll
 F:\Mobile apps projects\POS offline\src\POS.Infrastructure\obj\Debug\net8.0\POS.Infrastructure.pdb
 F:\Mobile apps projects\POS offline\src\POS.Infrastructure\obj\Debug\net8.0\ref\POS.Infrastructure.dll
+F:\Mobile apps projects\POS offline\src\POS.Infrastructure\obj\Debug\net8.0\POS.Infrastructure.sourcelink.json

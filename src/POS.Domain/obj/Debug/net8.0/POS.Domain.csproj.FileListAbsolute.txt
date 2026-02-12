@@ -9,3 +9,4 @@ F:\Mobile apps projects\POS offline\src\POS.Domain\obj\Debug\net8.0\POS.Domain.d
 F:\Mobile apps projects\POS offline\src\POS.Domain\obj\Debug\net8.0\refint\POS.Domain.dll
 F:\Mobile apps projects\POS offline\src\POS.Domain\obj\Debug\net8.0\POS.Domain.pdb
 F:\Mobile apps projects\POS offline\src\POS.Domain\obj\Debug\net8.0\ref\POS.Domain.dll
+F:\Mobile apps projects\POS offline\src\POS.Domain\obj\Debug\net8.0\POS.Domain.sourcelink.json

@@ -58,6 +58,16 @@ public sealed class DatabaseInitializationTests
                 "SELECT COUNT(*) FROM schema_migrations;");
 
             Assert.True(appliedCount >= 1);
+
+            int defaultUserCount = await connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM users WHERE username IN ('demo_manager', 'demo_cashier');");
+
+            Assert.Equal(2, defaultUserCount);
+
+            int demoProductCount = await connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM products WHERE sku IN ('DEMO-COLA', 'DEMO-CHIPS');");
+
+            Assert.Equal(2, demoProductCount);
         }
         finally
         {

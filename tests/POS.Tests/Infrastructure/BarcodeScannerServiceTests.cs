@@ -1,0 +1,50 @@
+// -----------------------------------------------------------------------------
+// File: Infrastructure/BarcodeScannerServiceTests.cs
+// Purpose: Validates scanner normalization and event behavior.
+// Scope: Step 13 scanner infrastructure tests.
+// -----------------------------------------------------------------------------
+
+using POS.Infrastructure.Services;
+using Xunit;
+
+namespace POS.Tests.Infrastructure;
+
+/// <summary>
+/// Tests for <see cref="BarcodeScannerService"/>.
+/// </summary>
+public sealed class BarcodeScannerServiceTests
+{
+    /// <summary>
+    /// Verifies scanner start/stop state and normalized event payload.
+    /// </summary>
+    [Fact]
+    public async Task SubmitRawInput_WhenRunning_ShouldRaiseNormalizedBarcode()
+    {
+        var service = new BarcodeScannerService();
+        string? captured = null;
+        service.BarcodeScanned += (_, args) => captured = args.Barcode;
+
+        await service.StartAsync();
+        service.SubmitRawInput(" 12345\r\n");
+
+        Assert.True(service.IsRunning);
+        Assert.Equal("12345", captured);
+
+        await service.StopAsync();
+        Assert.False(service.IsRunning);
+    }
+
+    /// <summary>
+    /// Verifies input is ignored while service is not running.
+    /// </summary>
+    [Fact]
+    public void SubmitRawInput_WhenStopped_ShouldNotRaiseEvent()
+    {
+        var service = new BarcodeScannerService();
+        int raised = 0;
+        service.BarcodeScanned += (_, _) => raised++;
+
+        service.SubmitRawInput("ABC123");
+        Assert.Equal(0, raised);
+    }
+}

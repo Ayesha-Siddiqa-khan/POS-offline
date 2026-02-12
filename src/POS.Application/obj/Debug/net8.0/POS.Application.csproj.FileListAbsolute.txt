@@ -13,3 +13,4 @@ F:\Mobile apps projects\POS offline\src\POS.Application\obj\Debug\net8.0\POS.App
 F:\Mobile apps projects\POS offline\src\POS.Application\obj\Debug\net8.0\refint\POS.Application.dll
 F:\Mobile apps projects\POS offline\src\POS.Application\obj\Debug\net8.0\POS.Application.pdb
 F:\Mobile apps projects\POS offline\src\POS.Application\obj\Debug\net8.0\ref\POS.Application.dll
+F:\Mobile apps projects\POS offline\src\POS.Application\obj\Debug\net8.0\POS.Application.sourcelink.json

@@ -3,11 +3,13 @@
     x:Class="POS.App.Pages.PosPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:POS.App.ViewModels"
+    x:DataType="viewModels:PosPageViewModel"
     Title="POS">
 
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="16">
-            <!-- Purpose: Placeholder POS workspace used to verify route transitions. -->
+            <!-- Purpose: Operational POS workspace with scan/SKU add and live cart totals. -->
             <Label
                 FontAttributes="Bold"
                 FontSize="24"
@@ -16,7 +18,86 @@
 
             <Label
                 SemanticProperties.Description="POS summary"
-                Text="Cart, scanning, and payment actions will be implemented in later steps." />
+                Text="Scan barcode or enter SKU to add items to cart." />
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry
+                    x:Name="ScanOrSkuEntry"
+                    Grid.Column="0"
+                    Placeholder="Scan barcode or enter SKU"
+                    ReturnType="Done"
+                    SemanticProperties.Description="Barcode or SKU input"
+                    Text="{Binding ScanOrSkuInput}" 
+                    Completed="OnScanOrSkuCompleted"/>
+
+                <Button
+                    Grid.Column="1"
+                    Clicked="OnAddItemClicked"
+                    MinimumHeightRequest="44"
+                    MinimumWidthRequest="44"
+                    SemanticProperties.Description="Add item to cart"
+                    SemanticProperties.Hint="Resolves barcode or SKU and adds to cart"
+                    Text="Add" />
+            </Grid>
+
+            <Label
+                SemanticProperties.Description="POS status message"
+                Text="{Binding StatusMessage}" />
+
+            <CollectionView
+                HeightRequest="260"
+                ItemsSource="{Binding CartLines}"
+                SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="Cart is empty."
+                           SemanticProperties.Description="Empty cart state" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:PosCartLineItemViewModel">
+                        <Border StrokeThickness="1" Padding="10" Margin="0,0,0,8">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                <Label Grid.Row="0"
+                                       Grid.Column="0"
+                                       FontAttributes="Bold"
+                                       Text="{Binding Title}" />
+                                <Label Grid.Row="1"
+                                       Grid.Column="0"
+                                       FontSize="12"
+                                       Text="{Binding Subtitle}" />
+                                <VerticalStackLayout Grid.Row="0"
+                                                     Grid.RowSpan="2"
+                                                     Grid.Column="1"
+                                                     HorizontalOptions="End"
+                                                     Spacing="6">
+                                    <Label HorizontalOptions="End"
+                                           Text="{Binding QuantityText}" />
+                                    <Label FontAttributes="Bold"
+                                           HorizontalOptions="End"
+                                           Text="{Binding LineTotalText}" />
+                                    <Button
+                                        Clicked="OnRemoveLineClicked"
+                                        CommandParameter="{Binding LineId}"
+                                        MinimumHeightRequest="44"
+                                        MinimumWidthRequest="44"
+                                        SemanticProperties.Description="Remove cart line"
+                                        Text="Remove" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                <Label Grid.Row="0" Grid.Column="0" Text="Subtotal" />
+                <Label Grid.Row="0" Grid.Column="1" HorizontalOptions="End" Text="{Binding SubtotalText}" />
+                <Label Grid.Row="1" Grid.Column="0" Text="Tax" />
+                <Label Grid.Row="1" Grid.Column="1" HorizontalOptions="End" Text="{Binding TaxText}" />
+                <Label Grid.Row="2" Grid.Column="0" FontAttributes="Bold" Text="Total" />
+                <Label Grid.Row="2" Grid.Column="1" FontAttributes="Bold" HorizontalOptions="End" Text="{Binding TotalText}" />
+                <Label Grid.Row="3" Grid.Column="0" Text="Items" />
+                <Label Grid.Row="3" Grid.Column="1" HorizontalOptions="End" Text="{Binding ItemCountText}" />
+            </Grid>
 
             <Button
                 x:Name="CheckoutButton"
