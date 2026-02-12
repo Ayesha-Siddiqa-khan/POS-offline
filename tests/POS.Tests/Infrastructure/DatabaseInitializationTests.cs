@@ -53,6 +53,7 @@ public sealed class DatabaseInitializationTests
             Assert.Contains("products", tableNames);
             Assert.Contains("sales", tableNames);
             Assert.Contains("inventory_movements", tableNames);
+            Assert.Contains("audit_logs", tableNames);
 
             int appliedCount = await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM schema_migrations;");

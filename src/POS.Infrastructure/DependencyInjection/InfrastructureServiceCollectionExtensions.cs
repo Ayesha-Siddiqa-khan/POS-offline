@@ -38,6 +38,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISqliteConnectionFactory, SqliteConnectionFactory>();
         services.AddSingleton<IMigrationRunner, MigrationRunner>();
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
+        services.AddSingleton<IDatabaseBackupService, DatabaseBackupService>();
+        services.AddSingleton<IAuditService, AuditService>();
         services.AddSingleton<IPasswordHasher, Sha256PasswordHasher>();
         services.AddSingleton<IAuthService, AuthService>();
         services.AddSingleton<ISettingsService, SettingsService>();
@@ -45,9 +47,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IInventoryService, InventoryService>();
         services.AddSingleton<ISalesService, SalesService>();
         services.AddSingleton<IReportService, ReportService>();
+        services.AddSingleton<IReportExportService, ReportExportService>();
         services.AddSingleton<ICartService, CartService>();
         services.AddSingleton<IBarcodeScannerService, BarcodeScannerService>();
-        services.AddSingleton<IReceiptPrinter, ReceiptPrinterService>();
+        services.AddSingleton<IReceiptPrinter>(provider =>
+            new ReceiptPrinterService(provider.GetRequiredService<SqliteOptions>()));
 
         return services;
     }

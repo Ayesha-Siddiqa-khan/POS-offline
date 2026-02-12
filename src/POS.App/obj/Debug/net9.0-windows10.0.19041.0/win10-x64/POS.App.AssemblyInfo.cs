@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("POS.App")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("0.1.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("0.1.0+134c793ddcc4cca31e2e7eb38691057f295ef245")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("0.1.0+b0cb10e0798e7040fdbbce162558082a8afd4103")]
 [assembly: System.Reflection.AssemblyProductAttribute("POS.App")]
 [assembly: System.Reflection.AssemblyTitleAttribute("POS.App")]
 [assembly: System.Reflection.AssemblyVersionAttribute("0.1.0.0")]

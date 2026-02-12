@@ -48,4 +48,31 @@ public interface IInventoryService
         DateTime fromUtc,
         DateTime toUtc,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets products at or below their configured low-stock thresholds for a branch.
+    /// </summary>
+    /// <param name="branchId">Branch identifier.</param>
+    /// <param name="maxResults">Maximum number of rows to return.</param>
+    /// <param name="cancellationToken">Operation cancellation token.</param>
+    /// <returns>Low-stock product snapshots ordered by shortage severity.</returns>
+    Task<IReadOnlyList<LowStockItemSnapshot>> GetLowStockAsync(
+        string branchId,
+        int maxResults = 100,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Snapshot of a low-stock product row for reports/screens.
+/// </summary>
+/// <param name="ProductId">Product identifier.</param>
+/// <param name="Sku">Product SKU.</param>
+/// <param name="Name">Product display name.</param>
+/// <param name="OnHand">Current on-hand quantity in branch scope.</param>
+/// <param name="Threshold">Configured low-stock threshold.</param>
+public sealed record LowStockItemSnapshot(
+    string ProductId,
+    string Sku,
+    string Name,
+    int OnHand,
+    int Threshold);

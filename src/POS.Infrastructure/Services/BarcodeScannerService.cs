@@ -13,11 +13,16 @@ namespace POS.Infrastructure.Services;
 /// </summary>
 public sealed class BarcodeScannerService : IBarcodeScannerService
 {
+    private const string CameraNotSupportedMessage = "Camera scanning is not configured in this build.";
+
     /// <inheritdoc />
     public event EventHandler<BarcodeScannedEventArgs>? BarcodeScanned;
 
     /// <inheritdoc />
     public bool IsRunning { get; private set; }
+
+    /// <inheritdoc />
+    public bool IsCameraScanSupported => false;
 
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken = default)
@@ -62,14 +67,24 @@ public sealed class BarcodeScannerService : IBarcodeScannerService
     /// Accepts raw scanner input and raises <see cref="BarcodeScanned"/> when capture is running.
     /// </summary>
     /// <param name="rawInput">Raw scanner input.</param>
-    public void SubmitRawInput(string rawInput)
+    public Task SubmitRawInputAsync(string rawInput, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (!IsRunning)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         string normalized = Normalize(rawInput);
         BarcodeScanned?.Invoke(this, new BarcodeScannedEventArgs(normalized));
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<BarcodeCameraScanResult> ScanFromCameraAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(BarcodeCameraScanResult.NotSupported(CameraNotSupportedMessage));
     }
 }

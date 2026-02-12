@@ -41,13 +41,21 @@ public interface IReportService
 /// <param name="CompletedSaleCount">Number of completed sales.</param>
 /// <param name="VoidedSaleCount">Number of voided sales.</param>
 /// <param name="RefundedSaleCount">Number of refunded sales.</param>
+/// <param name="CashPaymentTotal">Total cash payment amount.</param>
+/// <param name="ManualCardPaymentTotal">Total manual-card payment amount.</param>
+/// <param name="CashPaymentCount">Number of cash payment records.</param>
+/// <param name="ManualCardPaymentCount">Number of manual-card payment records.</param>
 public sealed record SalesReportSnapshot(
     Money GrossSales,
     Money TaxTotal,
     Money NetSales,
     int CompletedSaleCount,
     int VoidedSaleCount,
-    int RefundedSaleCount);
+    int RefundedSaleCount,
+    Money CashPaymentTotal,
+    Money ManualCardPaymentTotal,
+    int CashPaymentCount,
+    int ManualCardPaymentCount);
 
 /// <summary>
 /// Aggregated inventory summary output.

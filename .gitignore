@@ -1,0 +1,47 @@
+# ------------------------------------------------------------------------------
+# File: .gitignore
+# Purpose: Prevent build outputs and local runtime artifacts from being committed.
+# Scope: Repository-wide ignores for .NET/.NET MAUI development.
+# ------------------------------------------------------------------------------
+
+# Build output
+**/bin/
+**/obj/
+
+# Test results and coverage
+**/TestResults/
+**/coverage/
+**/*.coverage
+**/*.coveragexml
+
+# .NET user/IDE files
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+*.ncrunch*
+.vs/
+.idea/
+.vscode/
+
+# NuGet and tooling caches
+*.nupkg
+*.snupkg
+artifacts/
+
+# Local runtime data (offline DB and generated exports)
+*.db
+*.db3
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.db3-wal
+*.db3-shm
+**/exports/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+

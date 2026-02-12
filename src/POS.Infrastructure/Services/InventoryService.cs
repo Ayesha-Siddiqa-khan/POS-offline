@@ -139,6 +139,53 @@ public sealed class InventoryService : IInventoryService
         return movements;
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<LowStockItemSnapshot>> GetLowStockAsync(
+        string branchId,
+        int maxResults = 100,
+        CancellationToken cancellationToken = default)
+    {
+        string normalizedBranchId = EnsureRequired(branchId, nameof(branchId));
+        if (maxResults <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxResults), "Max results must be greater than zero.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var connection = await _connectionFactory.GetConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+        List<LowStockRow> rows = await connection.QueryAsync<LowStockRow>(
+            @"SELECT
+                  p.id AS ProductId,
+                  p.sku AS Sku,
+                  p.name AS Name,
+                  p.low_stock_threshold AS Threshold,
+                  ifnull(sum(m.quantity_delta), 0) AS OnHand
+              FROM products p
+              LEFT JOIN inventory_movements m
+                ON m.branch_id = ?
+               AND m.product_id = p.id
+               AND ifnull(m.product_variant_id, '') = ''
+             WHERE p.is_active = 1
+               AND p.low_stock_threshold IS NOT NULL
+             GROUP BY p.id, p.sku, p.name, p.low_stock_threshold
+            HAVING ifnull(sum(m.quantity_delta), 0) <= p.low_stock_threshold
+             ORDER BY (p.low_stock_threshold - ifnull(sum(m.quantity_delta), 0)) DESC,
+                      p.name COLLATE NOCASE ASC
+             LIMIT ?;",
+            normalizedBranchId,
+            maxResults).ConfigureAwait(false);
+
+        return rows
+            .Select(static row => new LowStockItemSnapshot(
+                row.ProductId,
+                row.Sku,
+                row.Name,
+                row.OnHand,
+                row.Threshold))
+            .ToArray();
+    }
+
     private static InventoryMovement MapMovement(InventoryMovementRow row)
     {
         if (!Enum.IsDefined(typeof(InventoryMovementType), row.MovementType))
@@ -188,5 +235,14 @@ public sealed class InventoryService : IInventoryService
         }
 
         throw new InvalidOperationException("Persisted inventory movement timestamp is invalid.");
+    }
+
+    private sealed class LowStockRow
+    {
+        public string ProductId { get; init; } = string.Empty;
+        public string Sku { get; init; } = string.Empty;
+        public string Name { get; init; } = string.Empty;
+        public int OnHand { get; init; }
+        public int Threshold { get; init; }
     }
 }

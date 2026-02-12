@@ -20,7 +20,7 @@
                 SemanticProperties.Description="POS summary"
                 Text="Scan barcode or enter SKU to add items to cart." />
 
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <Entry
                     x:Name="ScanOrSkuEntry"
                     Grid.Column="0"
@@ -38,6 +38,15 @@
                     SemanticProperties.Description="Add item to cart"
                     SemanticProperties.Hint="Resolves barcode or SKU and adds to cart"
                     Text="Add" />
+
+                <Button
+                    Grid.Column="2"
+                    Clicked="OnCameraScanClicked"
+                    MinimumHeightRequest="44"
+                    MinimumWidthRequest="44"
+                    SemanticProperties.Description="Scan barcode using camera"
+                    SemanticProperties.Hint="Starts camera scan workflow when supported"
+                    Text="Camera" />
             </Grid>
 
             <Label
@@ -74,6 +83,24 @@
                                     <Label FontAttributes="Bold"
                                            HorizontalOptions="End"
                                            Text="{Binding LineTotalText}" />
+                                    <HorizontalStackLayout HorizontalOptions="End" Spacing="6">
+                                        <Button
+                                            Clicked="OnDecreaseQuantityClicked"
+                                            CommandParameter="{Binding LineId}"
+                                            MinimumHeightRequest="44"
+                                            MinimumWidthRequest="44"
+                                            SemanticProperties.Description="Decrease item quantity"
+                                            SemanticProperties.Hint="Decreases quantity by one; removes line at zero"
+                                            Text="-" />
+                                        <Button
+                                            Clicked="OnIncreaseQuantityClicked"
+                                            CommandParameter="{Binding LineId}"
+                                            MinimumHeightRequest="44"
+                                            MinimumWidthRequest="44"
+                                            SemanticProperties.Description="Increase item quantity"
+                                            SemanticProperties.Hint="Increases quantity by one"
+                                            Text="+" />
+                                    </HorizontalStackLayout>
                                     <Button
                                         Clicked="OnRemoveLineClicked"
                                         CommandParameter="{Binding LineId}"

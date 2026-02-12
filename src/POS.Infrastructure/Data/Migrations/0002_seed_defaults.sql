@@ -27,3 +27,9 @@ VALUES ('setting-tax-rate-bps', 'global', NULL, 'tax.default.rate_bps', '500', '
 
 INSERT OR IGNORE INTO app_settings (id, scope, scope_id, key, value, created_at_utc, updated_at_utc)
 VALUES ('setting-tax-inclusive', 'global', NULL, 'tax.default.inclusive', 'false', '2026-01-01T00:00:00.0000000Z', '2026-01-01T00:00:00.0000000Z');
+
+INSERT OR IGNORE INTO app_settings (id, scope, scope_id, key, value, created_at_utc, updated_at_utc)
+VALUES ('setting-assignment-branch', 'global', NULL, 'assignment.branch_id', 'branch-default', '2026-01-01T00:00:00.0000000Z', '2026-01-01T00:00:00.0000000Z');
+
+INSERT OR IGNORE INTO app_settings (id, scope, scope_id, key, value, created_at_utc, updated_at_utc)
+VALUES ('setting-assignment-register', 'global', NULL, 'assignment.register_id', 'register-default', '2026-01-01T00:00:00.0000000Z', '2026-01-01T00:00:00.0000000Z');

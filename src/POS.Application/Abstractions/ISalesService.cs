@@ -50,17 +50,27 @@ public interface ISalesService
     /// Voids a completed sale.
     /// </summary>
     /// <param name="saleId">Sale identifier.</param>
+    /// <param name="managerApprovalUserId">Manager user ID approving the privileged action.</param>
     /// <param name="currentUtc">Current timestamp for same-day policy validation.</param>
     /// <param name="cancellationToken">Operation cancellation token.</param>
     /// <returns>A task that completes when void operation finishes.</returns>
-    Task VoidAsync(string saleId, DateTime currentUtc, CancellationToken cancellationToken = default);
+    Task VoidAsync(
+        string saleId,
+        string managerApprovalUserId,
+        DateTime currentUtc,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Updates sale refund status.
     /// </summary>
     /// <param name="saleId">Sale identifier.</param>
     /// <param name="isFullyRefunded">True for full refund status; otherwise partial.</param>
+    /// <param name="managerApprovalUserId">Manager user ID approving the privileged action.</param>
     /// <param name="cancellationToken">Operation cancellation token.</param>
     /// <returns>A task that completes when refund status update finishes.</returns>
-    Task MarkRefundedAsync(string saleId, bool isFullyRefunded, CancellationToken cancellationToken = default);
+    Task MarkRefundedAsync(
+        string saleId,
+        bool isFullyRefunded,
+        string managerApprovalUserId,
+        CancellationToken cancellationToken = default);
 }

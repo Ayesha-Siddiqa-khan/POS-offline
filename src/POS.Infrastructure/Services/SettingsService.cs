@@ -20,11 +20,17 @@ public sealed class SettingsService : ISettingsService
 {
     private const string GlobalScope = "global";
     private const string DefaultCurrencyCode = "USD";
+    private const string DefaultAssignedBranchId = "branch-default";
+    private const string DefaultAssignedRegisterId = "register-default";
 
     private const string CurrencyCodeKey = "currency.code";
     private const string DefaultTaxCodeKey = "tax.default.code";
     private const string DefaultTaxRateBpsKey = "tax.default.rate_bps";
     private const string DefaultTaxInclusiveKey = "tax.default.inclusive";
+    private const string ReceiptHeaderKey = "receipt.header";
+    private const string ReceiptFooterKey = "receipt.footer";
+    private const string AssignedBranchIdKey = "assignment.branch_id";
+    private const string AssignedRegisterIdKey = "assignment.register_id";
 
     private readonly ISqliteConnectionFactory _connectionFactory;
 
@@ -90,6 +96,12 @@ public sealed class SettingsService : ISettingsService
             .GetConnectionAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        await ValidateSettingBeforeSaveAsync(
+            connection,
+            normalizedScope,
+            normalizedKey,
+            normalizedValue).ConfigureAwait(false);
+
         List<AppSettingRow> existing = await connection.QueryAsync<AppSettingRow>(
             @"SELECT *
                 FROM app_settings
@@ -129,6 +141,38 @@ public sealed class SettingsService : ISettingsService
             normalizedValue,
             timestamp,
             current.Id).ConfigureAwait(false);
+    }
+
+    private async Task ValidateSettingBeforeSaveAsync(
+        SQLite.SQLiteAsyncConnection connection,
+        string scope,
+        string key,
+        string value)
+    {
+        if (!string.Equals(scope, GlobalScope, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (string.Equals(key, AssignedBranchIdKey, StringComparison.Ordinal))
+        {
+            if (!await BranchExistsAsync(connection, value).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException($"Assigned branch '{value}' does not exist.");
+            }
+
+            return;
+        }
+
+        if (string.Equals(key, AssignedRegisterIdKey, StringComparison.Ordinal))
+        {
+            string branchId = await ResolveAssignedBranchIdAsync(connection).ConfigureAwait(false);
+            if (!await RegisterExistsForBranchAsync(connection, branchId, value).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException(
+                    $"Assigned register '{value}' does not exist for branch '{branchId}'.");
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -171,6 +215,200 @@ public sealed class SettingsService : ISettingsService
 
         bool isInclusive = ParseBoolean(inclusiveTask.Result?.Value);
         return new TaxRule(taxCode, rateBps, isInclusive);
+    }
+
+    /// <inheritdoc />
+    public Task<string?> GetReceiptHeaderAsync(CancellationToken cancellationToken = default)
+    {
+        return GetReceiptTextAsync(ReceiptHeaderKey, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<string?> GetReceiptFooterAsync(CancellationToken cancellationToken = default)
+    {
+        return GetReceiptTextAsync(ReceiptFooterKey, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<string> GetAssignedBranchIdAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        SQLite.SQLiteAsyncConnection connection = await _connectionFactory
+            .GetConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return await ResolveAssignedBranchIdAsync(connection).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<string> GetAssignedRegisterIdAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        SQLite.SQLiteAsyncConnection connection = await _connectionFactory
+            .GetConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        string branchId = await ResolveAssignedBranchIdAsync(connection).ConfigureAwait(false);
+        string? configuredRegisterId = await GetSettingValueAsync(connection, AssignedRegisterIdKey).ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(configuredRegisterId))
+        {
+            string candidate = configuredRegisterId.Trim();
+            if (await RegisterExistsForBranchAsync(connection, branchId, candidate).ConfigureAwait(false))
+            {
+                return candidate;
+            }
+        }
+
+        if (await RegisterExistsForBranchAsync(connection, branchId, DefaultAssignedRegisterId).ConfigureAwait(false))
+        {
+            return DefaultAssignedRegisterId;
+        }
+
+        string? firstActiveBranchRegister = await connection.ExecuteScalarAsync<string>(
+            @"SELECT id
+                FROM registers
+               WHERE branch_id = ?
+                 AND is_active = 1
+               ORDER BY created_at_utc ASC
+               LIMIT 1;",
+            branchId).ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(firstActiveBranchRegister))
+        {
+            return firstActiveBranchRegister.Trim();
+        }
+
+        string? firstBranchRegister = await connection.ExecuteScalarAsync<string>(
+            @"SELECT id
+                FROM registers
+               WHERE branch_id = ?
+               ORDER BY created_at_utc ASC
+               LIMIT 1;",
+            branchId).ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(firstBranchRegister))
+        {
+            return firstBranchRegister.Trim();
+        }
+
+        string? firstActiveRegister = await connection.ExecuteScalarAsync<string>(
+            @"SELECT id
+                FROM registers
+               WHERE is_active = 1
+               ORDER BY created_at_utc ASC
+               LIMIT 1;").ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(firstActiveRegister))
+        {
+            return firstActiveRegister.Trim();
+        }
+
+        string? firstRegister = await connection.ExecuteScalarAsync<string>(
+            @"SELECT id
+                FROM registers
+               ORDER BY created_at_utc ASC
+               LIMIT 1;").ConfigureAwait(false);
+
+        return string.IsNullOrWhiteSpace(firstRegister) ? DefaultAssignedRegisterId : firstRegister.Trim();
+    }
+
+    private async Task<string?> GetReceiptTextAsync(string key, CancellationToken cancellationToken)
+    {
+        AppSetting? setting = await GetAsync(GlobalScope, null, key, cancellationToken).ConfigureAwait(false);
+        if (setting is null)
+        {
+            return null;
+        }
+
+        string value = setting.Value.Trim();
+        return value.Length == 0 ? null : value;
+    }
+
+    private async Task<string> ResolveAssignedBranchIdAsync(SQLite.SQLiteAsyncConnection connection)
+    {
+        string? configuredBranchId = await GetSettingValueAsync(connection, AssignedBranchIdKey).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(configuredBranchId))
+        {
+            string candidate = configuredBranchId.Trim();
+            if (await BranchExistsAsync(connection, candidate).ConfigureAwait(false))
+            {
+                return candidate;
+            }
+        }
+
+        if (await BranchExistsAsync(connection, DefaultAssignedBranchId).ConfigureAwait(false))
+        {
+            return DefaultAssignedBranchId;
+        }
+
+        string? firstActiveBranch = await connection.ExecuteScalarAsync<string>(
+            @"SELECT id
+                FROM branches
+               WHERE is_active = 1
+               ORDER BY created_at_utc ASC
+               LIMIT 1;").ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(firstActiveBranch))
+        {
+            return firstActiveBranch.Trim();
+        }
+
+        string? firstBranch = await connection.ExecuteScalarAsync<string>(
+            @"SELECT id
+                FROM branches
+               ORDER BY created_at_utc ASC
+               LIMIT 1;").ConfigureAwait(false);
+
+        return string.IsNullOrWhiteSpace(firstBranch) ? DefaultAssignedBranchId : firstBranch.Trim();
+    }
+
+    private static async Task<string?> GetSettingValueAsync(SQLite.SQLiteAsyncConnection connection, string key)
+    {
+        List<AppSettingRow> rows = await connection.QueryAsync<AppSettingRow>(
+            @"SELECT *
+                FROM app_settings
+               WHERE scope = ?
+                 AND ifnull(scope_id, '') = ''
+                 AND key = ?
+               LIMIT 1;",
+            GlobalScope,
+            key).ConfigureAwait(false);
+
+        AppSettingRow? row = rows.Count > 0 ? rows[0] : null;
+        if (row is null || string.IsNullOrWhiteSpace(row.Value))
+        {
+            return null;
+        }
+
+        return row.Value.Trim();
+    }
+
+    private static async Task<bool> BranchExistsAsync(SQLite.SQLiteAsyncConnection connection, string branchId)
+    {
+        int count = await connection.ExecuteScalarAsync<int>(
+            @"SELECT COUNT(1)
+                FROM branches
+               WHERE id = ?;",
+            branchId).ConfigureAwait(false);
+
+        return count > 0;
+    }
+
+    private static async Task<bool> RegisterExistsForBranchAsync(
+        SQLite.SQLiteAsyncConnection connection,
+        string branchId,
+        string registerId)
+    {
+        int count = await connection.ExecuteScalarAsync<int>(
+            @"SELECT COUNT(1)
+                FROM registers
+               WHERE id = ?
+                 AND branch_id = ?;",
+            registerId,
+            branchId).ConfigureAwait(false);
+
+        return count > 0;
     }
 
     private static string NormalizeScope(string scope)

@@ -6,6 +6,7 @@
 
 using System.Globalization;
 using POS.Application.DTOs;
+using POS.Domain.Enums;
 using POS.Infrastructure.Services;
 using Xunit;
 
@@ -48,6 +49,42 @@ public sealed class ReportServiceTests
         Assert.Equal(1, summary.CompletedSaleCount);
         Assert.Equal(0, summary.VoidedSaleCount);
         Assert.Equal(0, summary.RefundedSaleCount);
+        Assert.Equal(1000, summary.CashPaymentTotal.MinorAmount);
+        Assert.Equal(0, summary.ManualCardPaymentTotal.MinorAmount);
+        Assert.Equal(1, summary.CashPaymentCount);
+        Assert.Equal(0, summary.ManualCardPaymentCount);
+    }
+
+    /// <summary>
+    /// Verifies payment totals/counts include all statuses when filters include voided and refunded sales.
+    /// </summary>
+    [Fact]
+    public async Task GetSalesSummaryAsync_WithVoidedAndRefundedIncluded_ShouldAggregatePaymentBreakdown()
+    {
+        await using TestDatabaseScope database = await TestDatabaseScope.CreateAsync();
+        var connection = await database.GetConnectionAsync();
+        string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        DateTime from = DateTime.UtcNow.AddDays(-1);
+        DateTime to = DateTime.UtcNow.AddDays(1);
+
+        await SeedBranchAndRegisterAsync(connection, now);
+        await SeedSalesAsync(connection, now);
+
+        var service = new ReportService(database.ConnectionFactory);
+        var filter = new ReportFilter(
+            fromUtc: from,
+            toUtc: to,
+            branchId: "branch-1",
+            registerId: "register-1",
+            includeVoidedSales: true,
+            includeRefundedSales: true);
+
+        var summary = await service.GetSalesSummaryAsync(filter, "USD");
+
+        Assert.Equal(1000, summary.CashPaymentTotal.MinorAmount);
+        Assert.Equal(1300, summary.ManualCardPaymentTotal.MinorAmount);
+        Assert.Equal(1, summary.CashPaymentCount);
+        Assert.Equal(2, summary.ManualCardPaymentCount);
     }
 
     /// <summary>
@@ -76,6 +113,150 @@ public sealed class ReportServiceTests
         Assert.Equal(2, summary.DistinctProductCount);
         Assert.Equal(3, summary.TotalMovementCount);
         Assert.Equal(6, summary.NetQuantityDelta);
+    }
+
+    /// <summary>
+    /// Verifies sales report search text narrows results by sale ID and affects totals.
+    /// </summary>
+    [Fact]
+    public async Task GetSalesSummaryAsync_WithSearchText_ShouldFilterBySaleIdentifier()
+    {
+        await using TestDatabaseScope database = await TestDatabaseScope.CreateAsync();
+        var connection = await database.GetConnectionAsync();
+        string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        DateTime from = DateTime.UtcNow.AddDays(-1);
+        DateTime to = DateTime.UtcNow.AddDays(1);
+
+        await SeedBranchAndRegisterAsync(connection, now);
+        await SeedSalesAsync(connection, now);
+
+        var service = new ReportService(database.ConnectionFactory);
+        var filter = new ReportFilter(
+            fromUtc: from,
+            toUtc: to,
+            branchId: "branch-1",
+            registerId: "register-1",
+            includeVoidedSales: true,
+            includeRefundedSales: true,
+            searchText: "sale-voided");
+
+        var summary = await service.GetSalesSummaryAsync(filter, "USD");
+
+        Assert.Equal(500, summary.GrossSales.MinorAmount);
+        Assert.Equal(20, summary.TaxTotal.MinorAmount);
+        Assert.Equal(480, summary.NetSales.MinorAmount);
+        Assert.Equal(0, summary.CompletedSaleCount);
+        Assert.Equal(1, summary.VoidedSaleCount);
+        Assert.Equal(0, summary.RefundedSaleCount);
+        Assert.Equal(0, summary.CashPaymentCount);
+        Assert.Equal(1, summary.ManualCardPaymentCount);
+    }
+
+    /// <summary>
+    /// Verifies sales report search text matches customer display names (case-insensitive).
+    /// </summary>
+    [Fact]
+    public async Task GetSalesSummaryAsync_WithSearchText_ShouldFilterByCustomerDisplayName()
+    {
+        await using TestDatabaseScope database = await TestDatabaseScope.CreateAsync();
+        var connection = await database.GetConnectionAsync();
+        string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        DateTime from = DateTime.UtcNow.AddDays(-1);
+        DateTime to = DateTime.UtcNow.AddDays(1);
+
+        await SeedBranchAndRegisterAsync(connection, now);
+        await SeedSalesAsync(connection, now);
+
+        var service = new ReportService(database.ConnectionFactory);
+        var filter = new ReportFilter(
+            fromUtc: from,
+            toUtc: to,
+            branchId: "branch-1",
+            registerId: "register-1",
+            includeVoidedSales: true,
+            includeRefundedSales: true,
+            searchText: "alice");
+
+        var summary = await service.GetSalesSummaryAsync(filter, "USD");
+
+        Assert.Equal(800, summary.GrossSales.MinorAmount);
+        Assert.Equal(40, summary.TaxTotal.MinorAmount);
+        Assert.Equal(760, summary.NetSales.MinorAmount);
+        Assert.Equal(0, summary.CompletedSaleCount);
+        Assert.Equal(0, summary.VoidedSaleCount);
+        Assert.Equal(1, summary.RefundedSaleCount);
+        Assert.Equal(0, summary.CashPaymentCount);
+        Assert.Equal(1, summary.ManualCardPaymentCount);
+    }
+
+    /// <summary>
+    /// Verifies inventory report search text narrows results by product/source fields.
+    /// </summary>
+    [Fact]
+    public async Task GetInventorySummaryAsync_WithSearchText_ShouldFilterMovements()
+    {
+        await using TestDatabaseScope database = await TestDatabaseScope.CreateAsync();
+        var connection = await database.GetConnectionAsync();
+        string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        DateTime from = DateTime.UtcNow.AddDays(-1);
+        DateTime to = DateTime.UtcNow.AddDays(1);
+
+        await SeedBranchAndRegisterAsync(connection, now);
+        await SeedInventoryMovementsAsync(connection, now);
+
+        var service = new ReportService(database.ConnectionFactory);
+        var filter = new ReportFilter(
+            fromUtc: from,
+            toUtc: to,
+            branchId: "branch-1",
+            searchText: "doc-2");
+
+        var summary = await service.GetInventorySummaryAsync(filter);
+
+        Assert.Equal(1, summary.DistinctProductCount);
+        Assert.Equal(1, summary.TotalMovementCount);
+        Assert.Equal(-3, summary.NetQuantityDelta);
+    }
+
+    /// <summary>
+    /// Verifies inventory report search supports product SKU and product name terms.
+    /// </summary>
+    [Fact]
+    public async Task GetInventorySummaryAsync_WithSearchText_ShouldFilterByProductSkuAndName()
+    {
+        await using TestDatabaseScope database = await TestDatabaseScope.CreateAsync();
+        var connection = await database.GetConnectionAsync();
+        string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        DateTime from = DateTime.UtcNow.AddDays(-1);
+        DateTime to = DateTime.UtcNow.AddDays(1);
+
+        await SeedBranchAndRegisterAsync(connection, now);
+        await SeedInventoryMovementsAsync(connection, now);
+
+        var service = new ReportService(database.ConnectionFactory);
+        var skuFilter = new ReportFilter(
+            fromUtc: from,
+            toUtc: to,
+            branchId: "branch-1",
+            searchText: "sku-2");
+
+        var skuSummary = await service.GetInventorySummaryAsync(skuFilter);
+
+        Assert.Equal(1, skuSummary.DistinctProductCount);
+        Assert.Equal(1, skuSummary.TotalMovementCount);
+        Assert.Equal(-1, skuSummary.NetQuantityDelta);
+
+        var nameFilter = new ReportFilter(
+            fromUtc: from,
+            toUtc: to,
+            branchId: "branch-1",
+            searchText: "PrOdUcT 1");
+
+        var nameSummary = await service.GetInventorySummaryAsync(nameFilter);
+
+        Assert.Equal(1, nameSummary.DistinctProductCount);
+        Assert.Equal(2, nameSummary.TotalMovementCount);
+        Assert.Equal(7, nameSummary.NetQuantityDelta);
     }
 
     private static Task SeedBranchAndRegisterAsync(SQLite.SQLiteAsyncConnection connection, string now)
@@ -154,6 +335,16 @@ public sealed class ReportServiceTests
                 1,
                 now,
                 now);
+
+            db.Execute(
+                @"INSERT INTO customers (id, display_name, phone, email, created_at_utc, updated_at_utc)
+                  VALUES (?, ?, ?, ?, ?, ?);",
+                "customer-1",
+                "Alice Johnson",
+                null,
+                null,
+                now,
+                now);
         });
     }
 
@@ -186,6 +377,20 @@ public sealed class ReportServiceTests
                 now);
 
             db.Execute(
+                @"INSERT INTO payments (
+                      id, sale_id, method, amount_minor, currency_code, reference, paid_at_utc, created_at_utc, updated_at_utc
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                "pay-completed",
+                "sale-completed",
+                (int)PaymentMethod.Cash,
+                1000,
+                "USD",
+                null,
+                now,
+                now,
+                now);
+
+            db.Execute(
                 @"INSERT INTO sales (
                       id, branch_id, register_id, cashier_user_id, customer_id, source_sale_id, manager_approval_user_id,
                       currency_code, status, subtotal_minor, tax_total_minor, total_minor, paid_total_minor,
@@ -210,6 +415,20 @@ public sealed class ReportServiceTests
                 now);
 
             db.Execute(
+                @"INSERT INTO payments (
+                      id, sale_id, method, amount_minor, currency_code, reference, paid_at_utc, created_at_utc, updated_at_utc
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                "pay-voided",
+                "sale-voided",
+                (int)PaymentMethod.ManualCard,
+                500,
+                "USD",
+                "MC-VOID",
+                now,
+                now,
+                now);
+
+            db.Execute(
                 @"INSERT INTO sales (
                       id, branch_id, register_id, cashier_user_id, customer_id, source_sale_id, manager_approval_user_id,
                       currency_code, status, subtotal_minor, tax_total_minor, total_minor, paid_total_minor,
@@ -219,7 +438,7 @@ public sealed class ReportServiceTests
                 "branch-1",
                 "register-1",
                 "cashier-1",
-                null,
+                "customer-1",
                 null,
                 null,
                 "USD",
@@ -230,6 +449,20 @@ public sealed class ReportServiceTests
                 800,
                 now,
                 null,
+                now,
+                now);
+
+            db.Execute(
+                @"INSERT INTO payments (
+                      id, sale_id, method, amount_minor, currency_code, reference, paid_at_utc, created_at_utc, updated_at_utc
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                "pay-refunded",
+                "sale-refunded",
+                (int)PaymentMethod.ManualCard,
+                800,
+                "USD",
+                "MC-REF",
+                now,
                 now,
                 now);
         });

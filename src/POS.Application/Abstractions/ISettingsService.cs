@@ -45,4 +45,32 @@ public interface ISettingsService
     /// <param name="cancellationToken">Operation cancellation token.</param>
     /// <returns>Configured tax rule, or <see langword="null"/> when absent.</returns>
     Task<TaxRule?> GetDefaultTaxRuleAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets optional receipt header text for printed receipts.
+    /// </summary>
+    /// <param name="cancellationToken">Operation cancellation token.</param>
+    /// <returns>Receipt header text, or <see langword="null"/> when not configured.</returns>
+    Task<string?> GetReceiptHeaderAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets optional receipt footer text for printed receipts.
+    /// </summary>
+    /// <param name="cancellationToken">Operation cancellation token.</param>
+    /// <returns>Receipt footer text, or <see langword="null"/> when not configured.</returns>
+    Task<string?> GetReceiptFooterAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets assigned branch identifier for current device/register context.
+    /// </summary>
+    /// <param name="cancellationToken">Operation cancellation token.</param>
+    /// <returns>Assigned branch identifier.</returns>
+    Task<string> GetAssignedBranchIdAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets assigned register identifier for current device/register context.
+    /// </summary>
+    /// <param name="cancellationToken">Operation cancellation token.</param>
+    /// <returns>Assigned register identifier.</returns>
+    Task<string> GetAssignedRegisterIdAsync(CancellationToken cancellationToken = default);
 }

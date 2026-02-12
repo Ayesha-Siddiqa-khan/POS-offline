@@ -23,6 +23,7 @@ public sealed class CheckoutRequest
     /// <param name="lines">Checkout lines.</param>
     /// <param name="payments">Payment entries.</param>
     /// <param name="customerId">Optional customer identifier.</param>
+    /// <param name="customerDisplayName">Optional customer display name used for profile creation/update.</param>
     /// <param name="requestedAtUtc">Optional request timestamp in UTC.</param>
     public CheckoutRequest(
         string branchId,
@@ -32,6 +33,7 @@ public sealed class CheckoutRequest
         IReadOnlyCollection<CheckoutLineRequest> lines,
         IReadOnlyCollection<CheckoutPaymentRequest> payments,
         string? customerId = null,
+        string? customerDisplayName = null,
         DateTime? requestedAtUtc = null)
     {
         BranchId = EnsureRequiredText(branchId, nameof(branchId));
@@ -53,6 +55,7 @@ public sealed class CheckoutRequest
         }
 
         CustomerId = string.IsNullOrWhiteSpace(customerId) ? null : customerId.Trim();
+        CustomerDisplayName = string.IsNullOrWhiteSpace(customerDisplayName) ? null : customerDisplayName.Trim();
         RequestedAtUtc = EnsureUtc(requestedAtUtc ?? DateTime.UtcNow, nameof(requestedAtUtc));
     }
 
@@ -80,6 +83,11 @@ public sealed class CheckoutRequest
     /// Gets optional customer identifier.
     /// </summary>
     public string? CustomerId { get; }
+
+    /// <summary>
+    /// Gets optional customer display name.
+    /// </summary>
+    public string? CustomerDisplayName { get; }
 
     /// <summary>
     /// Gets checkout lines.

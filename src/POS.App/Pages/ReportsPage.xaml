@@ -3,11 +3,13 @@
     x:Class="POS.App.Pages.ReportsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:POS.App.ViewModels"
+    x:DataType="viewModels:ReportsPageViewModel"
     Title="Reports">
 
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="16">
-            <!-- Purpose: Placeholder reports screen for route validation. -->
+            <!-- Purpose: Operational reports screen with local sales/inventory summaries. -->
             <Label
                 FontAttributes="Bold"
                 FontSize="24"
@@ -16,7 +18,140 @@
 
             <Label
                 SemanticProperties.Description="Reports summary"
-                Text="Daily sales and inventory reports will be implemented in later steps." />
+                Text="View local daily sales and inventory summaries." />
+
+            <DatePicker
+                Date="{Binding ReportDate}"
+                SemanticProperties.Description="Report date selector" />
+
+            <Entry
+                Placeholder="Search (sale ID, customer ID/name, SKU, product/source)"
+                SemanticProperties.Description="Report search filter"
+                SemanticProperties.Hint="Filters sales and inventory summaries using the entered text"
+                Text="{Binding SearchText}" />
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Switch
+                    Grid.Column="0"
+                    IsToggled="{Binding IncludeVoidedSales}" />
+                <Label
+                    Grid.Column="1"
+                    VerticalOptions="Center"
+                    Text="Include voided sales" />
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Switch
+                    Grid.Column="0"
+                    IsToggled="{Binding IncludeRefundedSales}" />
+                <Label
+                    Grid.Column="1"
+                    VerticalOptions="Center"
+                    Text="Include refunded sales" />
+            </Grid>
+
+            <Button
+                Clicked="OnRefreshClicked"
+                SemanticProperties.Description="Refresh report data"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Refresh Reports" />
+
+            <Button
+                Clicked="OnExportCsvClicked"
+                SemanticProperties.Description="Export reports to CSV"
+                SemanticProperties.Hint="Generates a local CSV file in app storage"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Export CSV" />
+
+            <Label FontAttributes="Bold" Text="Manager Sale Actions" />
+            <Entry
+                Placeholder="Sale ID (for void/refund)"
+                SemanticProperties.Description="Sale action sale identifier input"
+                Text="{Binding SaleActionSaleIdInput}" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button
+                    Grid.Column="0"
+                    Clicked="OnVoidSaleClicked"
+                    SemanticProperties.Description="Void sale"
+                    SemanticProperties.Hint="Manager-only same-day void action"
+                    Style="{StaticResource PrimaryActionButtonStyle}"
+                    Text="Void Sale" />
+
+                <Button
+                    Grid.Column="1"
+                    Clicked="OnRefundSaleClicked"
+                    SemanticProperties.Description="Mark sale fully refunded"
+                    SemanticProperties.Hint="Manager-only full refund action"
+                    Style="{StaticResource PrimaryActionButtonStyle}"
+                    Text="Mark Fully Refunded" />
+            </Grid>
+
+            <Label
+                SemanticProperties.Description="Report status message"
+                Text="{Binding StatusMessage}" />
+
+            <Label FontAttributes="Bold" Text="Sales Summary" />
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                <Label Grid.Row="0" Grid.Column="0" Text="Gross Sales" />
+                <Label Grid.Row="0" Grid.Column="1" HorizontalOptions="End" Text="{Binding GrossSalesText}" />
+                <Label Grid.Row="1" Grid.Column="0" Text="Tax" />
+                <Label Grid.Row="1" Grid.Column="1" HorizontalOptions="End" Text="{Binding TaxText}" />
+                <Label Grid.Row="2" Grid.Column="0" Text="Net Sales" />
+                <Label Grid.Row="2" Grid.Column="1" HorizontalOptions="End" Text="{Binding NetSalesText}" />
+                <Label Grid.Row="3" Grid.Column="0" Text="Completed Sales" />
+                <Label Grid.Row="3" Grid.Column="1" HorizontalOptions="End" Text="{Binding CompletedSalesCountText}" />
+                <Label Grid.Row="4" Grid.Column="0" Text="Voided Sales" />
+                <Label Grid.Row="4" Grid.Column="1" HorizontalOptions="End" Text="{Binding VoidedSalesCountText}" />
+                <Label Grid.Row="5" Grid.Column="0" Text="Refunded Sales" />
+                <Label Grid.Row="5" Grid.Column="1" HorizontalOptions="End" Text="{Binding RefundedSalesCountText}" />
+                <Label Grid.Row="6" Grid.Column="0" Text="Cash Payments Total" />
+                <Label Grid.Row="6" Grid.Column="1" HorizontalOptions="End" Text="{Binding CashPaymentsTotalText}" />
+                <Label Grid.Row="7" Grid.Column="0" Text="Manual Card Total" />
+                <Label Grid.Row="7" Grid.Column="1" HorizontalOptions="End" Text="{Binding ManualCardPaymentsTotalText}" />
+                <Label Grid.Row="8" Grid.Column="0" Text="Cash Payment Count" />
+                <Label Grid.Row="8" Grid.Column="1" HorizontalOptions="End" Text="{Binding CashPaymentsCountText}" />
+                <Label Grid.Row="9" Grid.Column="0" Text="Manual Card Count" />
+                <Label Grid.Row="9" Grid.Column="1" HorizontalOptions="End" Text="{Binding ManualCardPaymentsCountText}" />
+            </Grid>
+
+            <Label FontAttributes="Bold" Text="Inventory Summary" />
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                <Label Grid.Row="0" Grid.Column="0" Text="Distinct Products" />
+                <Label Grid.Row="0" Grid.Column="1" HorizontalOptions="End" Text="{Binding InventoryDistinctProductsText}" />
+                <Label Grid.Row="1" Grid.Column="0" Text="Movement Records" />
+                <Label Grid.Row="1" Grid.Column="1" HorizontalOptions="End" Text="{Binding InventoryMovementCountText}" />
+                <Label Grid.Row="2" Grid.Column="0" Text="Net Qty Delta" />
+                <Label Grid.Row="2" Grid.Column="1" HorizontalOptions="End" Text="{Binding InventoryNetDeltaText}" />
+            </Grid>
+
+            <Label FontAttributes="Bold" Text="Low Stock Items" />
+            <CollectionView
+                HeightRequest="220"
+                ItemsSource="{Binding LowStockItems}"
+                SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label
+                        SemanticProperties.Description="No low stock products state"
+                        Text="No low stock products for this branch." />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:LowStockReportItemViewModel">
+                        <Grid ColumnDefinitions="*,Auto,Auto" Padding="6" ColumnSpacing="12">
+                            <VerticalStackLayout Grid.Column="0" Spacing="1">
+                                <Label FontAttributes="Bold" Text="{Binding Name}" />
+                                <Label FontSize="12" Text="{Binding Sku}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1"
+                                   HorizontalOptions="End"
+                                   Text="{Binding OnHandText, StringFormat='On Hand: {0}'}" />
+                            <Label Grid.Column="2"
+                                   HorizontalOptions="End"
+                                   Text="{Binding ThresholdText, StringFormat='Threshold: {0}'}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
 
             <Button
                 x:Name="BackToPosButton"

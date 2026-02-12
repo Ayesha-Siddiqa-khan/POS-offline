@@ -16,3 +16,7 @@ Offline-first POS solution built with .NET MAUI (XAML + C#).
 3. Restore and build:
    - `dotnet restore POS.Offline.sln`
    - `dotnet build POS.Offline.sln`
+
+## QA
+- Manual accessibility checklist:
+  - `docs/QA/ACCESSIBILITY_CHECKLIST.md`

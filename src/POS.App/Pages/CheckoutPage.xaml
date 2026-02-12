@@ -3,11 +3,13 @@
     x:Class="POS.App.Pages.CheckoutPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:POS.App.ViewModels"
+    x:DataType="viewModels:CheckoutPageViewModel"
     Title="Checkout">
 
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="16">
-            <!-- Purpose: Placeholder checkout screen for route validation. -->
+            <!-- Purpose: Checkout flow with payment selection and sale confirmation. -->
             <Label
                 FontAttributes="Bold"
                 FontSize="24"
@@ -16,7 +18,77 @@
 
             <Label
                 SemanticProperties.Description="Checkout summary"
-                Text="Payment methods and receipt generation are scheduled for later steps." />
+                Text="Review totals and complete the sale." />
+
+            <CollectionView
+                HeightRequest="220"
+                ItemsSource="{Binding CheckoutLines}"
+                SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="No cart items."
+                           SemanticProperties.Description="Empty checkout cart state" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:CheckoutLineItemViewModel">
+                        <Grid ColumnDefinitions="*,Auto" Padding="6">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label FontAttributes="Bold" Text="{Binding Title}" />
+                                <Label FontSize="12" Text="{Binding QuantityText}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1"
+                                   HorizontalOptions="End"
+                                   VerticalOptions="Center"
+                                   Text="{Binding LineTotalText}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+                <Label Grid.Row="0" Grid.Column="0" Text="Subtotal" />
+                <Label Grid.Row="0" Grid.Column="1" HorizontalOptions="End" Text="{Binding SubtotalText}" />
+                <Label Grid.Row="1" Grid.Column="0" Text="Tax" />
+                <Label Grid.Row="1" Grid.Column="1" HorizontalOptions="End" Text="{Binding TaxText}" />
+                <Label Grid.Row="2" Grid.Column="0" FontAttributes="Bold" Text="Total" />
+                <Label Grid.Row="2" Grid.Column="1" FontAttributes="Bold" HorizontalOptions="End" Text="{Binding TotalText}" />
+                <Label Grid.Row="3" Grid.Column="0" Text="Items" />
+                <Label Grid.Row="3" Grid.Column="1" HorizontalOptions="End" Text="{Binding ItemCountText}" />
+            </Grid>
+
+            <Picker
+                Title="Payment Method"
+                ItemsSource="{Binding PaymentMethods}"
+                SelectedItem="{Binding PaymentMethod}"
+                SemanticProperties.Description="Payment method selection" />
+
+            <Entry
+                IsVisible="{Binding IsManualCardSelected}"
+                Placeholder="Card Reference (last4/approval)"
+                SemanticProperties.Description="Manual card payment reference"
+                Text="{Binding PaymentReference}" />
+
+            <Entry
+                Placeholder="Customer ID (optional)"
+                SemanticProperties.Description="Optional customer identifier"
+                SemanticProperties.Hint="Associates this sale with a customer profile identifier"
+                Text="{Binding CustomerIdInput}" />
+
+            <Entry
+                Placeholder="Customer Name (optional)"
+                SemanticProperties.Description="Optional customer display name"
+                SemanticProperties.Hint="Used when creating or updating customer profile during checkout"
+                Text="{Binding CustomerDisplayNameInput}" />
+
+            <Label
+                SemanticProperties.Description="Checkout status message"
+                Text="{Binding StatusMessage}" />
+
+            <Button
+                Clicked="OnCompleteSaleClicked"
+                SemanticProperties.Description="Complete sale"
+                SemanticProperties.Hint="Finalizes checkout and persists sale"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Complete Sale" />
 
             <Button
                 x:Name="BackToPosButton"

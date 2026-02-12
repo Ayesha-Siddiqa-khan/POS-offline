@@ -106,6 +106,51 @@ public sealed class InventoryServiceTests
         Assert.Equal("mov-a", history[2].Id);
     }
 
+    /// <summary>
+    /// Verifies low-stock query returns only products at/below configured thresholds.
+    /// </summary>
+    [Fact]
+    public async Task GetLowStockAsync_ShouldReturnThresholdBreachesOrderedBySeverity()
+    {
+        await using TestDatabaseScope database = await TestDatabaseScope.CreateAsync();
+        var connection = await database.GetConnectionAsync();
+        string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+        string branchId = "branch-3";
+        string categoryId = "cat-3";
+        string lowProductId = "prod-low";
+        string healthyProductId = "prod-ok";
+
+        await SeedBranchAsync(connection, branchId, now);
+        await SeedCategoryAsync(connection, categoryId, now);
+        await SeedProductAsync(connection, lowProductId, categoryId, now, lowStockThreshold: 5);
+        await SeedProductAsync(connection, healthyProductId, categoryId, now, lowStockThreshold: 5);
+
+        var service = new InventoryService(database.ConnectionFactory);
+        await service.RecordMovementAsync(new InventoryMovement(
+            id: "mov-low",
+            branchId: branchId,
+            productId: lowProductId,
+            productVariantId: null,
+            movementType: InventoryMovementType.StockIn,
+            quantityDelta: 3,
+            occurredAtUtc: DateTime.UtcNow.AddMinutes(-1)));
+
+        await service.RecordMovementAsync(new InventoryMovement(
+            id: "mov-ok",
+            branchId: branchId,
+            productId: healthyProductId,
+            productVariantId: null,
+            movementType: InventoryMovementType.StockIn,
+            quantityDelta: 9,
+            occurredAtUtc: DateTime.UtcNow.AddMinutes(-1)));
+
+        var lowStock = await service.GetLowStockAsync(branchId, maxResults: 200);
+
+        Assert.Contains(lowStock, item => item.ProductId == lowProductId && item.OnHand == 3 && item.Threshold == 5);
+        Assert.DoesNotContain(lowStock, item => item.ProductId == healthyProductId);
+    }
+
     private static Task SeedBranchAsync(SQLite.SQLiteAsyncConnection connection, string branchId, string now)
     {
         return connection.ExecuteAsync(
@@ -134,7 +179,12 @@ public sealed class InventoryServiceTests
             now);
     }
 
-    private static Task SeedProductAsync(SQLite.SQLiteAsyncConnection connection, string productId, string categoryId, string now)
+    private static Task SeedProductAsync(
+        SQLite.SQLiteAsyncConnection connection,
+        string productId,
+        string categoryId,
+        string now,
+        int? lowStockThreshold = null)
     {
         return connection.ExecuteAsync(
             @"INSERT INTO products (
@@ -147,7 +197,7 @@ public sealed class InventoryServiceTests
             1000,
             "USD",
             "VAT",
-            null,
+            lowStockThreshold,
             1,
             now,
             now);

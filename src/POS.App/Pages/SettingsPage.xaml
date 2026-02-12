@@ -3,11 +3,13 @@
     x:Class="POS.App.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:POS.App.ViewModels"
+    x:DataType="viewModels:SettingsPageViewModel"
     Title="Settings">
 
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="16">
-            <!-- Purpose: Placeholder settings screen for route validation. -->
+            <!-- Purpose: Runtime configuration for tax/currency defaults. -->
             <Label
                 FontAttributes="Bold"
                 FontSize="24"
@@ -16,7 +18,74 @@
 
             <Label
                 SemanticProperties.Description="Settings summary"
-                Text="Tax, currency, and register configuration will be added later." />
+                Text="Configure currency, tax defaults, register assignment, and receipt text." />
+
+            <Entry
+                Placeholder="Currency (e.g. USD)"
+                SemanticProperties.Description="Currency code setting"
+                Text="{Binding CurrencyCode}" />
+
+            <Entry
+                Placeholder="Tax Code (e.g. VAT)"
+                SemanticProperties.Description="Default tax code setting"
+                Text="{Binding TaxCode}" />
+
+            <Entry
+                Keyboard="Numeric"
+                Placeholder="Tax Rate Basis Points (e.g. 500)"
+                SemanticProperties.Description="Default tax rate setting"
+                Text="{Binding TaxRateBasisPoints}" />
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Switch
+                    Grid.Column="0"
+                    IsToggled="{Binding IsTaxInclusive}" />
+                <Label
+                    Grid.Column="1"
+                    VerticalOptions="Center"
+                    Text="Prices are tax inclusive" />
+            </Grid>
+
+            <Entry
+                Placeholder="Assigned Branch ID"
+                SemanticProperties.Description="Assigned branch identifier setting"
+                SemanticProperties.Hint="Branch ID used by checkout, inventory, and reports"
+                Text="{Binding AssignedBranchId}" />
+
+            <Entry
+                Placeholder="Assigned Register ID"
+                SemanticProperties.Description="Assigned register identifier setting"
+                SemanticProperties.Hint="Register ID used by checkout transactions"
+                Text="{Binding AssignedRegisterId}" />
+
+            <Entry
+                Placeholder="Receipt Header"
+                SemanticProperties.Description="Receipt header text setting"
+                SemanticProperties.Hint="Displayed at the top of printed receipts"
+                Text="{Binding ReceiptHeader}" />
+
+            <Entry
+                Placeholder="Receipt Footer"
+                SemanticProperties.Description="Receipt footer text setting"
+                SemanticProperties.Hint="Displayed at the bottom of printed receipts"
+                Text="{Binding ReceiptFooter}" />
+
+            <Button
+                Clicked="OnSaveClicked"
+                SemanticProperties.Description="Save settings"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Save Settings" />
+
+            <Button
+                Clicked="OnCreateBackupClicked"
+                SemanticProperties.Description="Create local backup"
+                SemanticProperties.Hint="Copies database files into a timestamped backup folder"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Create Local Backup" />
+
+            <Label
+                SemanticProperties.Description="Settings status message"
+                Text="{Binding StatusMessage}" />
 
             <Button
                 x:Name="BackToPosButton"

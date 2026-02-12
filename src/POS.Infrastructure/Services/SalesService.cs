@@ -20,6 +20,8 @@ namespace POS.Infrastructure.Services;
 /// </summary>
 public sealed class SalesService : ISalesService
 {
+    private static readonly TimeSpan RefundWindow = TimeSpan.FromDays(30);
+
     private readonly ISqliteConnectionFactory _connectionFactory;
 
     /// <summary>
@@ -77,6 +79,35 @@ public sealed class SalesService : ISalesService
         {
             string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 
+            if (!string.IsNullOrWhiteSpace(sale.CustomerId))
+            {
+                string resolvedDisplayName = string.IsNullOrWhiteSpace(request.CustomerDisplayName)
+                    ? sale.CustomerId
+                    : request.CustomerDisplayName.Trim();
+
+                // Auto-create minimal customer record when a checkout references a new customer ID.
+                db.Execute(
+                    @"INSERT OR IGNORE INTO customers (
+                          id, display_name, phone, email, created_at_utc, updated_at_utc
+                      ) VALUES (?, ?, ?, ?, ?, ?);",
+                    sale.CustomerId,
+                    resolvedDisplayName,
+                    null,
+                    null,
+                    now,
+                    now);
+
+                // Keep profile display name fresh when cashier supplies updated customer name.
+                db.Execute(
+                    @"UPDATE customers
+                         SET display_name = ?,
+                             updated_at_utc = ?
+                       WHERE id = ?;",
+                    resolvedDisplayName,
+                    now,
+                    sale.CustomerId);
+            }
+
             db.Execute(
                 @"INSERT INTO sales (
                       id, branch_id, register_id, cashier_user_id, customer_id, source_sale_id, manager_approval_user_id,
@@ -123,6 +154,25 @@ public sealed class SalesService : ISalesService
                     line.TaxAmount.MinorAmount,
                     line.LineTotal.MinorAmount,
                     line.LineTotal.CurrencyCode,
+                    now,
+                    now);
+
+                // Keep inventory movement immutable and transactionally aligned with sale commit.
+                db.Execute(
+                    @"INSERT INTO inventory_movements (
+                          id, branch_id, product_id, product_variant_id, movement_type, quantity_delta,
+                          reason_code, source_document_type, source_document_id, occurred_at_utc, created_at_utc, updated_at_utc
+                      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                    Guid.NewGuid().ToString("N"),
+                    sale.BranchId,
+                    line.ProductId,
+                    line.ProductVariantId,
+                    (int)InventoryMovementType.SaleOut,
+                    -line.Quantity,
+                    null,
+                    "sale",
+                    sale.Id,
+                    completedAtUtc,
                     now,
                     now);
             }
@@ -238,46 +288,207 @@ public sealed class SalesService : ISalesService
     }
 
     /// <inheritdoc />
-    public async Task VoidAsync(string saleId, DateTime currentUtc, CancellationToken cancellationToken = default)
+    public async Task VoidAsync(
+        string saleId,
+        string managerApprovalUserId,
+        DateTime currentUtc,
+        CancellationToken cancellationToken = default)
     {
         DateTime normalizedCurrentUtc = EnsureUtc(currentUtc, nameof(currentUtc));
+        string normalizedManagerApprovalUserId = EnsureRequired(managerApprovalUserId, nameof(managerApprovalUserId));
         Sale sale = await GetByIdAsync(saleId, cancellationToken).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Sale '{saleId}' was not found.");
 
         sale.Void(normalizedCurrentUtc, normalizedCurrentUtc);
 
         var connection = await _connectionFactory.GetConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureManagerApprovalAsync(connection, normalizedManagerApprovalUserId).ConfigureAwait(false);
         string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-        await connection.ExecuteAsync(
-            @"UPDATE sales
-                 SET status = ?,
-                     voided_at_utc = ?,
-                     updated_at_utc = ?
-               WHERE id = ?;",
-            (int)sale.Status,
-            sale.VoidedAtUtc?.ToString("O", CultureInfo.InvariantCulture),
-            now,
-            sale.Id).ConfigureAwait(false);
+        string voidedAtUtc = sale.VoidedAtUtc?.ToString("O", CultureInfo.InvariantCulture)
+            ?? normalizedCurrentUtc.ToString("O", CultureInfo.InvariantCulture);
+
+        await connection.RunInTransactionAsync(db =>
+        {
+            db.Execute(
+                @"UPDATE sales
+                     SET status = ?,
+                         manager_approval_user_id = ?,
+                         voided_at_utc = ?,
+                         updated_at_utc = ?
+                   WHERE id = ?;",
+                (int)sale.Status,
+                normalizedManagerApprovalUserId,
+                voidedAtUtc,
+                now,
+                sale.Id);
+
+            foreach (SaleLine line in sale.Lines)
+            {
+                // Reversal movement restores stock removed by completed sale.
+                db.Execute(
+                    @"INSERT INTO inventory_movements (
+                          id, branch_id, product_id, product_variant_id, movement_type, quantity_delta,
+                          reason_code, source_document_type, source_document_id, occurred_at_utc, created_at_utc, updated_at_utc
+                      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                    Guid.NewGuid().ToString("N"),
+                    sale.BranchId,
+                    line.ProductId,
+                    line.ProductVariantId,
+                    (int)InventoryMovementType.VoidReversal,
+                    line.Quantity,
+                    "void_reversal",
+                    "void",
+                    sale.Id,
+                    voidedAtUtc,
+                    now,
+                    now);
+            }
+
+            InsertAuditLogRow(
+                db,
+                action: "sale.void",
+                actorUserId: normalizedManagerApprovalUserId,
+                actorRole: (int)RoleType.Manager,
+                entityType: "sale",
+                entityId: sale.Id,
+                details: "same_day_void",
+                occurredAtUtc: voidedAtUtc,
+                createdAtUtc: now);
+        }).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task MarkRefundedAsync(string saleId, bool isFullyRefunded, CancellationToken cancellationToken = default)
+    public async Task MarkRefundedAsync(
+        string saleId,
+        bool isFullyRefunded,
+        string managerApprovalUserId,
+        CancellationToken cancellationToken = default)
     {
+        string normalizedManagerApprovalUserId = EnsureRequired(managerApprovalUserId, nameof(managerApprovalUserId));
         Sale sale = await GetByIdAsync(saleId, cancellationToken).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Sale '{saleId}' was not found.");
 
-        sale.MarkRefunded(isFullyRefunded, DateTime.UtcNow);
+        DateTime nowUtc = DateTime.UtcNow;
+        EnsureRefundWithinWindow(sale, nowUtc);
+
+        SaleStatus previousStatus = sale.Status;
+        sale.MarkRefunded(isFullyRefunded, nowUtc);
 
         var connection = await _connectionFactory.GetConnectionAsync(cancellationToken).ConfigureAwait(false);
-        string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-        await connection.ExecuteAsync(
-            @"UPDATE sales
-                 SET status = ?,
-                     updated_at_utc = ?
+        await EnsureManagerApprovalAsync(connection, normalizedManagerApprovalUserId).ConfigureAwait(false);
+        string now = nowUtc.ToString("O", CultureInfo.InvariantCulture);
+        string action = isFullyRefunded ? "sale.refund.full" : "sale.refund.partial";
+        bool shouldInsertRefundInMovements =
+            isFullyRefunded &&
+            previousStatus != SaleStatus.RefundedFully &&
+            sale.Status == SaleStatus.RefundedFully;
+
+        await connection.RunInTransactionAsync(db =>
+        {
+            db.Execute(
+                @"UPDATE sales
+                     SET status = ?,
+                         manager_approval_user_id = ?,
+                         updated_at_utc = ?
+                   WHERE id = ?;",
+                (int)sale.Status,
+                normalizedManagerApprovalUserId,
+                now,
+                sale.Id);
+
+            if (shouldInsertRefundInMovements)
+            {
+                foreach (SaleLine line in sale.Lines)
+                {
+                    // Full refund restores previously sold quantities to inventory.
+                    db.Execute(
+                        @"INSERT INTO inventory_movements (
+                              id, branch_id, product_id, product_variant_id, movement_type, quantity_delta,
+                              reason_code, source_document_type, source_document_id, occurred_at_utc, created_at_utc, updated_at_utc
+                          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                        Guid.NewGuid().ToString("N"),
+                        sale.BranchId,
+                        line.ProductId,
+                        line.ProductVariantId,
+                        (int)InventoryMovementType.RefundIn,
+                        line.Quantity,
+                        "refund_in",
+                        "refund",
+                        sale.Id,
+                        now,
+                        now,
+                        now);
+                }
+            }
+
+            InsertAuditLogRow(
+                db,
+                action,
+                actorUserId: normalizedManagerApprovalUserId,
+                actorRole: (int)RoleType.Manager,
+                entityType: "sale",
+                entityId: sale.Id,
+                details: isFullyRefunded ? "marked_fully_refunded" : "marked_partially_refunded",
+                occurredAtUtc: now,
+                createdAtUtc: now);
+        }).ConfigureAwait(false);
+    }
+
+    private static async Task EnsureManagerApprovalAsync(
+        SQLite.SQLiteAsyncConnection connection,
+        string managerApprovalUserId)
+    {
+        int userExists = await connection.ExecuteScalarAsync<int>(
+            @"SELECT COUNT(1)
+                FROM users
                WHERE id = ?;",
-            (int)sale.Status,
-            now,
-            sale.Id).ConfigureAwait(false);
+            managerApprovalUserId).ConfigureAwait(false);
+
+        if (userExists == 0)
+        {
+            throw new InvalidOperationException("Manager approval user was not found.");
+        }
+
+        int activeMatch = await connection.ExecuteScalarAsync<int>(
+            @"SELECT COUNT(1)
+                FROM users
+               WHERE id = ?
+                 AND is_active = 1;",
+            managerApprovalUserId).ConfigureAwait(false);
+
+        if (activeMatch == 0)
+        {
+            throw new InvalidOperationException("Manager approval user is inactive.");
+        }
+
+        int managerRoleMatch = await connection.ExecuteScalarAsync<int>(
+            @"SELECT COUNT(1)
+                FROM users
+               WHERE id = ?
+                 AND role = ?;",
+            managerApprovalUserId,
+            (int)RoleType.Manager).ConfigureAwait(false);
+
+        if (managerRoleMatch == 0)
+        {
+            throw new InvalidOperationException("Manager approval requires a user with manager role.");
+        }
+    }
+
+    private static void EnsureRefundWithinWindow(Sale sale, DateTime currentUtc)
+    {
+        DateTime normalizedCurrentUtc = EnsureUtc(currentUtc, nameof(currentUtc));
+        DateTime? completedAtUtc = sale.CompletedAtUtc;
+        if (completedAtUtc is null)
+        {
+            throw new InvalidOperationException("Refund requires a completed sale timestamp.");
+        }
+
+        TimeSpan elapsed = normalizedCurrentUtc - completedAtUtc.Value;
+        if (elapsed > RefundWindow)
+        {
+            throw new InvalidOperationException("Refund is allowed only within 30 days of sale completion.");
+        }
     }
 
     private static Sale BuildSaleAggregateFromCheckout(CheckoutRequest request)
@@ -290,9 +501,10 @@ public sealed class SalesService : ISalesService
             request.CurrencyCode,
             request.RequestedAtUtc);
 
-        if (!string.IsNullOrWhiteSpace(request.CustomerId))
+        string? resolvedCustomerId = ResolveCustomerId(request);
+        if (!string.IsNullOrWhiteSpace(resolvedCustomerId))
         {
-            sale.SetCustomer(request.CustomerId, request.RequestedAtUtc);
+            sale.SetCustomer(resolvedCustomerId, request.RequestedAtUtc);
         }
 
         int lineNumber = 1;
@@ -327,6 +539,22 @@ public sealed class SalesService : ISalesService
         return sale;
     }
 
+    private static string? ResolveCustomerId(CheckoutRequest request)
+    {
+        if (!string.IsNullOrWhiteSpace(request.CustomerId))
+        {
+            return request.CustomerId.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.CustomerDisplayName))
+        {
+            // Service-level fallback to preserve customer linkage even when callers pass name-only input.
+            return $"customer-{Guid.NewGuid():N}";
+        }
+
+        return null;
+    }
+
     private static async Task InsertSaleRowAsync(SQLite.SQLiteAsyncConnection connection, Sale sale)
     {
         string now = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
@@ -353,6 +581,32 @@ public sealed class SalesService : ISalesService
             sale.VoidedAtUtc?.ToString("O", CultureInfo.InvariantCulture),
             now,
             now).ConfigureAwait(false);
+    }
+
+    private static void InsertAuditLogRow(
+        SQLite.SQLiteConnection connection,
+        string action,
+        string? actorUserId,
+        int? actorRole,
+        string? entityType,
+        string? entityId,
+        string? details,
+        string occurredAtUtc,
+        string createdAtUtc)
+    {
+        connection.Execute(
+            @"INSERT INTO audit_logs (
+                  id, action, actor_user_id, actor_role, entity_type, entity_id, details, occurred_at_utc, created_at_utc
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+            Guid.NewGuid().ToString("N"),
+            action,
+            actorUserId,
+            actorRole,
+            entityType,
+            entityId,
+            details,
+            occurredAtUtc,
+            createdAtUtc);
     }
 
     private static void ApplyPersistedStatus(Sale sale, SaleRow saleRow)
@@ -430,4 +684,5 @@ public sealed class SalesService : ISalesService
 
         throw new InvalidOperationException("Persisted sale timestamp is invalid.");
     }
+
 }

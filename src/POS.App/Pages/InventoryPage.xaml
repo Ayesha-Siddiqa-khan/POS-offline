@@ -3,11 +3,13 @@
     x:Class="POS.App.Pages.InventoryPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:POS.App.ViewModels"
+    x:DataType="viewModels:InventoryPageViewModel"
     Title="Inventory">
 
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="16">
-            <!-- Purpose: Placeholder inventory screen for route validation. -->
+            <!-- Purpose: Inventory lookup and manager adjustment screen. -->
             <Label
                 FontAttributes="Bold"
                 FontSize="24"
@@ -16,7 +18,73 @@
 
             <Label
                 SemanticProperties.Description="Inventory summary"
-                Text="Stock-in, stock-out, and adjustment flows will be implemented later." />
+                Text="Lookup on-hand stock and record manual adjustments." />
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry
+                    x:Name="ScanOrSkuEntry"
+                    Grid.Column="0"
+                    Placeholder="Scan barcode or enter SKU"
+                    ReturnType="Done"
+                    SemanticProperties.Description="Inventory product lookup input"
+                    Text="{Binding ScanOrSkuInput}"
+                    Completed="OnLookupCompleted" />
+                <Button
+                    Grid.Column="1"
+                    Clicked="OnLookupClicked"
+                    MinimumHeightRequest="44"
+                    MinimumWidthRequest="44"
+                    SemanticProperties.Description="Lookup product inventory"
+                    Text="Lookup" />
+            </Grid>
+
+            <Label FontAttributes="Bold"
+                   SemanticProperties.Description="Selected product"
+                   Text="{Binding SelectedProductName}" />
+            <Label
+                SemanticProperties.Description="Current on-hand value"
+                Text="{Binding OnHandText}" />
+
+            <Label FontAttributes="Bold" Text="Recent Movements" />
+            <CollectionView
+                HeightRequest="220"
+                ItemsSource="{Binding RecentMovements}"
+                SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="No movement history for selected product."
+                           SemanticProperties.Description="No movements state" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:InventoryMovementItemViewModel">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Padding="4">
+                            <Label Grid.Column="0" FontSize="12" Text="{Binding OccurredText}" />
+                            <Label Grid.Column="1" Text="{Binding TypeText}" />
+                            <Label Grid.Column="2" HorizontalOptions="End" Text="{Binding QuantityDeltaText}" />
+                            <Label Grid.Column="3" HorizontalOptions="End" Text="{Binding ReasonText}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Label FontAttributes="Bold" Text="Manager Adjustment" />
+            <Entry
+                Keyboard="Numeric"
+                Placeholder="Quantity Delta (e.g. -2 or 5)"
+                SemanticProperties.Description="Adjustment quantity input"
+                Text="{Binding AdjustmentQuantityInput}" />
+            <Entry
+                Placeholder="Reason (damage, shrink, recount)"
+                SemanticProperties.Description="Adjustment reason input"
+                Text="{Binding AdjustmentReasonInput}" />
+            <Button
+                Clicked="OnApplyAdjustmentClicked"
+                SemanticProperties.Description="Apply inventory adjustment"
+                Style="{StaticResource PrimaryActionButtonStyle}"
+                Text="Apply Adjustment" />
+
+            <Label
+                SemanticProperties.Description="Inventory status message"
+                Text="{Binding StatusMessage}" />
 
             <Button
                 x:Name="BackToPosButton"

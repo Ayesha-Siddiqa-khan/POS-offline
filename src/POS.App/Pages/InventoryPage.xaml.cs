@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 using POS.App.Navigation;
+using POS.App.ViewModels;
 
 namespace POS.App.Pages;
 
@@ -13,24 +14,39 @@ namespace POS.App.Pages;
 /// </summary>
 public partial class InventoryPage : ContentPage
 {
+    private readonly InventoryPageViewModel _viewModel;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="InventoryPage"/> class.
     /// </summary>
-    public InventoryPage()
+    /// <param name="viewModel">Page view model.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="viewModel"/> is <see langword="null"/>.</exception>
+    public InventoryPage(InventoryPageViewModel viewModel)
     {
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
+        BindingContext = _viewModel;
     }
 
     /// <summary>
     /// Sets keyboard focus to the primary navigation action.
     /// </summary>
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
 
         try
         {
-            BackToPosButton.Focus();
+            await _viewModel.InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Inventory Error", ex.Message, "OK");
+        }
+
+        try
+        {
+            ScanOrSkuEntry.Focus();
         }
         catch
         {
@@ -69,6 +85,57 @@ public partial class InventoryPage : ContentPage
         catch (Exception ex)
         {
             await DisplayAlert("Navigation Error", ex.Message, "OK");
+        }
+    }
+
+    /// <summary>
+    /// Performs product lookup for inventory details.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">The event arguments.</param>
+    private async void OnLookupClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _viewModel.LookupProductAsync();
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Lookup Error", ex.Message, "OK");
+        }
+    }
+
+    /// <summary>
+    /// Performs inventory lookup on keyboard submit.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">The event arguments.</param>
+    private async void OnLookupCompleted(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _viewModel.LookupProductAsync();
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Lookup Error", ex.Message, "OK");
+        }
+    }
+
+    /// <summary>
+    /// Applies a manager-approved inventory adjustment.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">The event arguments.</param>
+    private async void OnApplyAdjustmentClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _viewModel.ApplyAdjustmentAsync();
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Adjustment Error", ex.Message, "OK");
         }
     }
 }
